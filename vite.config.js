@@ -1,14 +1,10 @@
-import { resolve } from 'path';
 import { defineConfig } from 'vite';
 
+// Relative base so the build works on GitHub Pages under /<repo>/ and anywhere else.
 export default defineConfig({
-  root: 'src/',
+  base: './',
   build: {
-    outDir: '../dist',
-    rollupOptions: {
-      input: {
-        main: resolve(__dirname, 'src/index.html'),
-      },
-    },
+    outDir: 'dist',
+    emptyOutDir: true,
   },
 });

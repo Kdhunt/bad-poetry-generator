@@ -1,0 +1,648 @@
+/* Bad Poetry Generator: a 1970s avocado fridge covered in word magnets. */
+
+:root {
+  --freezer: #4f5a23;
+  --fridge: #5d6a2b;
+  --enamel-hi: #6c7a35;
+  --gasket: #2f3614;
+  --cream: #fffbef;
+  --cream-muted: #e9e4c9;
+  --tile: #fffdf6;
+  --ink: #1d1c17;
+  --gold: #e3a72f;
+  --gold-deep: #c98d17;
+  --note: #f7e37c;
+  --chrome: #d6d9cf;
+
+  --serif: 'Libre Caslon Text', 'Iowan Old Style', Georgia, serif;
+  --sans: 'Bricolage Grotesque Variable', 'Avenir Next', system-ui, sans-serif;
+
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.125rem;
+  --step-2: 1.375rem;
+  --step-3: 1.75rem;
+
+  --radius-tile: 2px;
+  --radius-ui: 10px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--gasket);
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: var(--step-0);
+  line-height: 1.5;
+  color: var(--cream);
+  background: var(--gasket);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  z-index: 10;
+  padding: 0.5rem 1rem;
+  background: var(--tile);
+  color: var(--ink);
+  border-radius: var(--radius-ui);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* The appliance: freezer on top, fridge below, a rubber gasket between */
+
+.appliance {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(0.5rem, 2vw, 1.25rem);
+  display: grid;
+  gap: 10px; /* the gasket */
+}
+
+.freezer,
+.fridge {
+  position: relative;
+  border-radius: 22px;
+  background:
+    linear-gradient(100deg, transparent 0 62%, rgb(255 255 255 / 0.06) 70%, transparent 78%),
+    var(--freezer);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 -2px 0 rgb(0 0 0 / 0.18);
+}
+
+.freezer {
+  padding: clamp(1.25rem, 3.5vw, 2.5rem) clamp(1.25rem, 4vw, 3rem);
+}
+
+.fridge {
+  background:
+    linear-gradient(100deg, transparent 0 62%, rgb(255 255 255 / 0.07) 70%, transparent 78%),
+    var(--fridge);
+  padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1.25rem, 5vw, 4.5rem) clamp(1.5rem, 3vw, 2.5rem);
+  min-height: 60vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15rem;
+  grid-template-areas:
+    'poem review'
+    'actions actions'
+    'status status'
+    'saved saved';
+  column-gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: start;
+}
+
+.handle {
+  position: absolute;
+  right: -4px;
+  top: 12%;
+  width: 14px;
+  height: 34%;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #a9ada2, var(--chrome) 40%, #f4f5f0 55%, #aeb2a7);
+  box-shadow: -2px 3px 6px rgb(0 0 0 / 0.35);
+}
+
+/* ------------------------------------------------------------------ */
+/* Word magnets */
+
+.tile {
+  display: inline-block;
+  padding: 0.18em 0.42em 0.12em;
+  margin: 0.14em 0.06em;
+  background: var(--tile);
+  color: var(--ink);
+  font-family: var(--serif);
+  line-height: 1.15;
+  border-radius: var(--radius-tile);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 1px 2px 3px rgb(0 0 0 / 0.32);
+  transform: rotate(var(--tilt, 0deg));
+}
+
+.brand {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15em 0.35em;
+  font-size: clamp(2rem, 6.5vw, 4.25rem);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.tile--brand {
+  font-weight: 700;
+  padding: 0.14em 0.32em 0.06em;
+}
+
+.tile--brand:nth-child(1) {
+  transform: rotate(-2.5deg);
+}
+
+.tile--brand:nth-child(2) {
+  transform: rotate(1.5deg) translateY(0.08em);
+}
+
+.tile--brand:nth-child(3) {
+  transform: rotate(-0.8deg);
+}
+
+.tagline {
+  margin: 1rem 0 0;
+  font-size: var(--step-1);
+  color: var(--cream-muted);
+  max-width: 38ch;
+}
+
+/* ------------------------------------------------------------------ */
+/* Controls */
+
+.controls {
+  margin-top: clamp(1.5rem, 3vw, 2.25rem);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-areas:
+    'forms forms forms forms'
+    'theme about badness go';
+  gap: 1.25rem 1.75rem;
+  align-items: start;
+}
+
+.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.field--forms {
+  grid-area: forms;
+}
+
+.field--theme {
+  grid-area: theme;
+}
+
+.field--about {
+  grid-area: about;
+}
+
+.field--badness {
+  grid-area: badness;
+}
+
+.btn--primary {
+  grid-area: go;
+}
+
+legend,
+label {
+  font-weight: 600;
+  font-size: var(--step-0);
+  padding: 0;
+}
+
+legend {
+  margin-bottom: 0.5rem;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--cream-muted);
+}
+
+output {
+  font-weight: 400;
+}
+
+.field-hint {
+  margin: 0;
+  font-size: var(--step--1);
+  color: var(--cream-muted);
+  min-height: 1.5em;
+}
+
+.field--forms .field-hint {
+  margin-top: 0.6rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  position: relative;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chip input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.chip span {
+  display: block;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1.5px solid rgb(255 251 239 / 0.45);
+  color: var(--cream);
+  transition: background-color 120ms, color 120ms, border-color 120ms;
+}
+
+.chip:hover span {
+  border-color: var(--cream);
+}
+
+.chip input:checked + span {
+  background: var(--cream);
+  border-color: var(--cream);
+  color: var(--ink);
+}
+
+.chip input:focus-visible + span {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+select,
+input[type='text'] {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--tile);
+  border: 0;
+  border-radius: var(--radius-ui);
+  padding: 0.6rem 0.75rem;
+  min-height: 2.75rem;
+}
+
+select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: calc(100% - 1.15rem) 50%, calc(100% - 0.8rem) 50%;
+  background-size: 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+}
+
+input[type='text']::placeholder {
+  color: #6d6a5c;
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--gold);
+  min-height: 2.75rem;
+  margin: 0;
+}
+
+.scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--step--1);
+  color: var(--cream-muted);
+  margin-top: -0.4rem;
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  border-radius: var(--radius-ui);
+  border: 1.5px solid rgb(255 251 239 / 0.55);
+  background: transparent;
+  color: var(--cream);
+  padding: 0.6rem 1.1rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: var(--cream);
+  background: rgb(255 251 239 / 0.08);
+}
+
+.btn--primary {
+  align-self: start;
+  margin-top: 1.9rem;
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+  font-size: var(--step-1);
+  padding: 0.7rem 1.4rem;
+  box-shadow: 0 2px 0 var(--gold-deep);
+}
+
+.btn--primary:hover {
+  background: #edb442;
+  border-color: #edb442;
+}
+
+.btn--primary:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--gold-deep);
+}
+
+/* ------------------------------------------------------------------ */
+/* The poem */
+
+.poem {
+  grid-area: poem;
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+  max-width: 44rem;
+}
+
+.poem:focus {
+  outline: none;
+}
+
+.poem-title {
+  margin: 0 0 1.25rem;
+  font-size: 1.45em;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.poem-title .tile {
+  font-weight: 700;
+}
+
+.stanza {
+  margin-bottom: 1.3em;
+}
+
+.line {
+  margin: 0;
+  line-height: 1.2;
+  /* Hanging indent: a wrapped line reads as one line, not two. */
+  padding-left: 1.6em;
+  text-indent: -1.6em;
+}
+
+.poem-title {
+  padding-left: 1.2em;
+  text-indent: -1.2em;
+}
+
+.byline {
+  margin-top: 0.4rem;
+  font-size: 0.8em;
+}
+
+.byline .tile {
+  font-style: italic;
+}
+
+.notes {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  font-size: var(--step--1);
+  color: var(--cream-muted);
+  max-width: 52ch;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.notes li::before {
+  content: '* ';
+}
+
+/* Tiles drop onto the door when a new poem arrives. */
+.is-dropping .tile {
+  animation: drop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  animation-delay: calc(min(var(--i), 120) * 9ms);
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) rotate(calc(var(--tilt, 0deg) * 4));
+  }
+  to {
+    opacity: 1;
+    transform: rotate(var(--tilt, 0deg));
+  }
+}
+
+/* The critic's sticky note */
+.sticky {
+  grid-area: review;
+  margin-top: 0.5rem;
+  background: var(--note);
+  color: var(--ink);
+  padding: 1.1rem 1.1rem 1.25rem;
+  transform: rotate(2deg);
+  box-shadow: 2px 6px 10px rgb(0 0 0 / 0.3);
+  border-radius: 1px 1px 2px 14px;
+}
+
+.sticky:empty {
+  display: none;
+}
+
+.stars {
+  margin: 0;
+  font-size: 1.3rem;
+  letter-spacing: 0.08em;
+}
+
+.sticky blockquote {
+  margin: 0.5rem 0 0.6rem;
+  font-family: var(--serif);
+  font-size: var(--step-1);
+  line-height: 1.4;
+}
+
+.critic {
+  margin: 0;
+  font-size: var(--step--1);
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+.status {
+  grid-area: status;
+  margin: 0.75rem 0 0;
+  min-height: 1.5em;
+  color: var(--cream);
+}
+
+/* Saved poems */
+.saved {
+  grid-area: saved;
+  margin-top: 2.5rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid rgb(255 251 239 / 0.2);
+}
+
+.saved h2 {
+  margin: 0 0 0.75rem;
+  font-size: var(--step-2);
+  font-weight: 600;
+}
+
+.saved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.saved-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0.35rem 0;
+}
+
+.saved-open {
+  font-family: var(--serif);
+  font-size: var(--step-1);
+  text-underline-offset: 0.2em;
+}
+
+.saved-meta {
+  color: var(--cream-muted);
+  font-size: var(--step--1);
+}
+
+.saved-remove {
+  margin-left: auto;
+  font: inherit;
+  font-size: var(--step--1);
+  color: var(--cream-muted);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0.5rem 0.25rem;
+}
+
+.saved-remove:hover {
+  color: var(--cream);
+}
+
+.saved-empty {
+  margin: 0;
+  color: var(--cream-muted);
+}
+
+.credits {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0.5rem clamp(1.25rem, 4vw, 2.5rem) 2rem;
+  color: var(--cream-muted);
+  font-size: var(--step--1);
+}
+
+.credits p {
+  margin: 0;
+  max-width: 70ch;
+}
+
+/* ------------------------------------------------------------------ */
+/* Smaller screens */
+
+@media (max-width: 900px) {
+  .controls {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'forms forms'
+      'theme about'
+      'badness badness'
+      'go go';
+  }
+
+  .btn--primary {
+    margin-top: 0;
+    width: 100%;
+  }
+
+  .fridge {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'poem' 'review' 'actions' 'status' 'saved';
+  }
+
+  .sticky {
+    margin-top: 1.5rem;
+    max-width: 22rem;
+    transform: rotate(-1.2deg);
+  }
+}
+
+@media (max-width: 560px) {
+  .controls {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'forms' 'theme' 'about' 'badness' 'go';
+  }
+
+  .handle {
+    display: none;
+  }
+
+  .chip span {
+    padding: 0.35rem 0.7rem;
+  }
+
+  .poem {
+    font-size: 0.98rem;
+  }
+
+  .tile {
+    padding: 0.16em 0.34em 0.1em;
+    margin: 0.12em 0.03em;
+  }
+
+  .fridge {
+    padding-inline: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Tiles are inline-blocks, so they would otherwise inherit the hanging indent. */
+.line .tile,
+.poem-title .tile {
+  text-indent: 0;
+}

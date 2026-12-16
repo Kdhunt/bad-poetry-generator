@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bad Poetry Generator</title>
+    <meta name="description" content="Write deliberately, lovingly terrible poems: haiku, limericks, sonnets, villanelles and more, with a badness dial from mildly mediocre to structurally unsound." />
+    <meta name="theme-color" content="#4f5a23" />
+    <meta property="og:title" content="Bad Poetry Generator" />
+    <meta property="og:description" content="Deliberately, lovingly terrible poems, assembled one fridge magnet at a time." />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  </head>
+  <body>
+    <a class="skip-link" href="#poem">Skip to the poem</a>
+
+    <div class="appliance">
+      <header class="freezer">
+        <h1 class="brand" aria-label="Bad Poetry Generator">
+          <span class="tile tile--brand" aria-hidden="true">Bad</span>
+          <span class="tile tile--brand" aria-hidden="true">Poetry</span>
+          <span class="tile tile--brand" aria-hidden="true">Generator</span>
+        </h1>
+        <p class="tagline">Deliberately terrible poems, assembled one magnet at a time.</p>
+
+        <form id="controls" class="controls" novalidate>
+          <fieldset class="field field--forms">
+            <legend>Form</legend>
+            <div class="chips" id="form-options"></div>
+            <p class="field-hint" id="form-blurb" aria-live="polite"></p>
+          </fieldset>
+
+          <div class="field field--theme">
+            <label for="theme">Theme</label>
+            <select id="theme" name="theme"></select>
+          </div>
+
+          <div class="field field--about">
+            <label for="about">Make it about <span class="optional">(optional)</span></label>
+            <input id="about" name="about" type="text" maxlength="40" autocomplete="off" placeholder="my cat Steve" />
+          </div>
+
+          <div class="field field--badness">
+            <label for="badness">Badness: <output id="badness-name" for="badness"></output></label>
+            <input id="badness" name="badness" type="range" min="1" max="5" step="1" value="3" aria-describedby="badness-hint" />
+            <div class="scale" aria-hidden="true"><span>Mild</span><span>Unsound</span></div>
+            <p class="field-hint" id="badness-hint"></p>
+          </div>
+
+          <button class="btn btn--primary" type="submit" id="generate">Write a bad poem</button>
+        </form>
+      </header>
+
+      <main class="fridge">
+        <div class="handle" aria-hidden="true"></div>
+
+        <section id="poem" class="poem" aria-live="polite" aria-busy="false" aria-label="Your poem" tabindex="-1"></section>
+
+        <aside class="sticky" id="review" aria-label="What the critics said"></aside>
+
+        <div class="actions" role="group" aria-label="Poem actions">
+          <button class="btn" type="button" id="copy">Copy</button>
+          <button class="btn" type="button" id="share">Copy share link</button>
+          <button class="btn" type="button" id="save">Save</button>
+          <button class="btn" type="button" id="speak" hidden>Read aloud</button>
+        </div>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+
+        <section class="saved" aria-labelledby="saved-heading">
+          <h2 id="saved-heading">Saved poems</h2>
+          <ul id="saved-list" class="saved-list"></ul>
+          <p class="saved-empty" id="saved-empty">Poems you save show up here, on this device only.</p>
+        </section>
+      </main>
+    </div>
+
+    <footer class="credits">
+      <p>
+        Every poem is generated in your browser. Nothing is sent anywhere.
+        Originally a 2024 class project by Krysta Hunt, rebuilt in 2026.
+        <a href="https://github.com/Kdhunt/CSE340Final">Source on GitHub</a>
+      </p>
+    </footer>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
