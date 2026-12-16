@@ -42,6 +42,6 @@ For each line the engine tries 40 candidate fillings and keeps the one closest t
 
 ## History
 
-This started as my CSE 340 final at BYU-Idaho in spring 2024, built on the WDD 330 "SleepOutside" boilerplate and a paid word API. In 2026 it was rebuilt from scratch to run entirely in the browser and deploy to GitHub Pages. The original version is preserved under the [`cse340-final-2024`](https://github.com/Kdhunt/CSE340Final/tree/cse340-final-2024) tag.
+This started as my CSE 340 final at BYU-Idaho in spring 2024, built on the WDD 330 "SleepOutside" boilerplate and a paid word API. In 2026 it was rebuilt from scratch to run entirely in the browser and deploy to GitHub Pages. The original version is preserved on the [`cse340-final-2024`](https://github.com/Kdhunt/CSE340Final/tree/cse340-final-2024) branch.
 
 The idea is older than that: a "Random Bad Poetry Generator" was first sketched out in 2010, and became a PHP version, ErPoGen, a year or two later.
