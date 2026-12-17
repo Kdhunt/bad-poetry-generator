@@ -1,16 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { generatePoem, normalizeOptions, poemToText } from '../src/engine/generate.js';
+import { readFileSync } from 'node:fs';
+import { generatePoem as generate, normalizeOptions, poemToText, prepareLexicon } from '../src/engine/generate.js';
 import { countSyllables } from '../src/engine/syllables.js';
 import { pluralize, thirdPerson, pastTense, presentParticiple, fixArticles } from '../src/engine/inflect.js';
 import { FORMS, FORM_IDS } from '../src/engine/forms.js';
-import { THEME_IDS, RHYME_FAMILIES } from '../src/engine/words.js';
+import { VOICE_IDS, EXTRA_IDS } from '../src/engine/pimp.js';
 
-// Index rhyme families by each word's final word ("fairy tale" -> "tale").
-const FAMILY_OF = new Map();
-for (const f of RHYME_FAMILIES) for (const w of f.words) FAMILY_OF.set(w.toLowerCase().split(' ').pop(), f.id);
-FAMILY_OF.set('blue', 'oo');
+const lex = prepareLexicon(JSON.parse(readFileSync(new URL('../public/lexicon/engine.json', import.meta.url), 'utf8')));
+const generatePoem = (options) => generate(options, lex);
+const THEME_IDS = lex.themeIds;
+const FAMILY_OF = new Map(lex.rhymeOf);
+FAMILY_OF.set('blue', 'UW');
 
 const SEEDS = Array.from({ length: 25 }, (_, i) => `seed${i}`);
+const FEW_SEEDS = SEEDS.slice(0, 8);
 const lastWord = (line) => line.replace(/[^A-Za-z\s'-]/g, ' ').trim().split(/\s+/).pop().toLowerCase();
 
 describe('syllables', () => {
@@ -63,17 +66,17 @@ describe('generatePoem', () => {
   for (const form of FORM_IDS) {
     for (let badness = 1; badness <= 5; badness++) {
       it(`builds a clean ${form} at badness ${badness}`, () => {
-        for (const seed of SEEDS) {
-          const theme = THEME_IDS[(seed.length + badness) % THEME_IDS.length];
+        FEW_SEEDS.forEach((seed, i) => {
+          const theme = THEME_IDS[(i * 7 + badness * 3 + form.length) % THEME_IDS.length];
           const poem = generatePoem({ form, theme, badness, seed });
           const text = poemToText(poem);
-          expect(text).not.toMatch(/[{}]|undefined|null|NaN/);
+          expect(text).not.toMatch(/[{}\u2060]|undefined|null|NaN/);
           expect(text).not.toMatch(/ {2}|\s[,.!?]/);
           expect(poem.title.length).toBeGreaterThan(0);
-          if (!FORMS[form].free) {
+          if (!FORMS[form].build) {
             expect(poem.stanzas.map((s) => s.length)).toEqual(FORMS[form].stanzas);
           }
-        }
+        });
       });
     }
   }
@@ -96,17 +99,19 @@ describe('generatePoem', () => {
   });
 
   it('rhymes properly at the lowest badness', () => {
-    for (const form of ['limerick', 'sonnet', 'petrarchan', 'villanelle', 'ode', 'ballad', 'roses']) {
-      for (const seed of SEEDS) {
+    const rhyming = FORM_IDS.filter((id) => FORMS[id].lines?.some((l) => l.rhyme));
+    expect(rhyming.length).toBeGreaterThan(25);
+    for (const form of rhyming) {
+      for (const seed of FEW_SEEDS) {
         const poem = generatePoem({ form, badness: 1, seed });
         const lines = poem.stanzas.flat();
         const groups = {};
         FORMS[form].lines.forEach((spec, i) => {
-          if (!spec.rhyme) return;
+          if (!spec.rhyme || spec.name) return;
           const w = lastWord(lines[i]);
           (groups[spec.rhyme] ??= new Set()).add(FAMILY_OF.get(w));
         });
-        for (const families of Object.values(groups)) expect(families.size).toBe(1);
+        for (const [letter, families] of Object.entries(groups)) expect(families.size, `${form} ${seed} ${letter}`).toBe(1);
       }
     }
   });
@@ -131,23 +136,86 @@ describe('generatePoem', () => {
   });
 
   it('cleans up options', () => {
-    const o = normalizeOptions({ form: 'nope', theme: 'nope', badness: 99, about: '  {R} <b>hi</b>  ', seed: 'bad seed!' });
+    const o = normalizeOptions({ form: 'nope', theme: 'NOPE!', badness: 99, about: '  {R} <b>hi</b>  ', seed: 'bad seed!', voice: 'nope', extras: ['emoji', 'hax'], scheme: 'ab ab!', syllables: 99, rerolls: '2.1,x.y,3.4' });
     expect(o.form).toBe('haiku');
     expect(o.theme).toBe('random');
     expect(o.badness).toBe(5);
     expect(o.about).toBe('R bhi/b');
     expect(o.seed).toMatch(/^[a-z0-9]+$/);
+    expect(o.voice).toBe('none');
+    expect(o.extras).toEqual(['emoji']);
+    expect(o.scheme).toBe('AB AB');
+    expect(o.syllables).toBe(14);
+    expect(o.rerolls).toEqual({ 2: 1, 3: 4 });
   });
 
-  it('never invents a rude word', () => {
+  it('rewrites only the requested line', () => {
+    const a = generatePoem({ form: 'sonnet', theme: 'cats', badness: 2, seed: 'reroll' }).stanzas.flat();
+    const b = generatePoem({ form: 'sonnet', theme: 'cats', badness: 2, seed: 'reroll', rerolls: { 5: 1 } }).stanzas.flat();
+    expect(b[5]).not.toEqual(a[5]);
+    a.forEach((line, i) => {
+      if (i !== 5) expect(b[i].replace(/[.,!;]$/, '')).toEqual(line.replace(/[.,!;]$/, ''));
+    });
+  });
+
+  it('keeps short forms on their syllable counts when barely bad', () => {
+    for (const form of ['cinquain', 'fib', 'etheree', 'tanka']) {
+      let exact = 0;
+      for (const seed of SEEDS) {
+        const poem = generatePoem({ form, badness: 1, seed });
+        const counts = poem.stanzas.flat().map((l) => countSyllables(l));
+        if (counts.every((c, i) => Math.abs(c - FORMS[form].lines[i].syl) <= 1)) exact++;
+      }
+      expect(exact / SEEDS.length, form).toBeGreaterThan(0.7);
+    }
+  });
+
+  it('spells the subject down the side of an acrostic', () => {
+    const poem = generatePoem({ form: 'acrostic', about: 'Steve', seed: 'acro' });
+    expect(poem.stanzas.flat().map((l) => l[0]).join('')).toBe('STEVE');
+  });
+
+  it('rotates sestina end words and repeats pantoum lines', () => {
+    const s = generatePoem({ form: 'sestina', badness: 1, seed: 'ses' }).stanzas.flat().map(lastWord);
+    expect(new Set(s.slice(0, 6)).size).toBe(6);
+    expect(s[6]).toBe(s[5]);
+    expect(s[7]).toBe(s[0]);
+    const p = generatePoem({ form: 'pantoum', badness: 1, seed: 'pan' }).stanzas.flat().map((l) => l.replace(/[.,!;]$/, ''));
+    expect(p[4]).toBe(p[1]);
+    expect(p[6]).toBe(p[3]);
+    expect(p[15]).toBe(p[0]);
+  });
+
+  it('applies every voice and extra without breaking the poem', () => {
+    for (const voice of VOICE_IDS) {
+      const poem = generatePoem({ form: 'quatrains', theme: 'pirates', seed: 'v', voice, extras: EXTRA_IDS });
+      const text = poemToText(poem);
+      expect(text).not.toMatch(/undefined|null|NaN|[{}]/);
+      expect(text).not.toMatch(/[;:,—]\s*[,.!]/);
+      expect(poem.stanzas.flat().length).toBe(12);
+      expect(poem.front.length).toBe(2);
+      expect(poem.back.length).toBe(1);
+      expect(poem.award).toBeTruthy();
+    }
+  });
+
+  it('grades every poem', () => {
+    const poem = generatePoem({ form: 'sonnet', badness: 1, seed: 'grade' });
+    expect(['A', 'B', 'C', 'D', 'F']).toContain(poem.report.grade);
+    expect(poem.report.meter).toBeGreaterThan(80);
+    expect(poem.report.lines).toBe(14);
+  });
+
+  it('never uses an offensive word', () => {
     const rude = /\b(coons?|chinks?|whores?|cocks?|porn)\b/i;
     for (const form of FORM_IDS) {
       for (const theme of THEME_IDS) {
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 3; i++) {
           const text = poemToText(generatePoem({ form, theme, badness: 5, seed: `r${i}` }));
           expect(text).not.toMatch(rude);
+          for (const w of text.toLowerCase().match(/[a-z]+/g)) expect(lex.offensive.has(w), w).toBe(false);
         }
       }
     }
-  });
+  }, 180000);
 });

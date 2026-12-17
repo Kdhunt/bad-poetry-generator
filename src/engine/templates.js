@@ -8,6 +8,8 @@
 //   {Ving}          verb + "ing"          {S}          the subject ("my cat Steve")
 //   {a}             "a" or "an", fixed up afterwards
 //   {your}          "your", or "thy" when the poet is feeling Elizabethan
+//   {P}             a person from everyday life ("my landlord")
+//   {Poet}          the poet's own first name
 //
 // `min` is the lowest badness level at which a template can appear.
 
@@ -129,8 +131,67 @@ export const SHORT_TEMPLATES = [
   ]),
 ];
 
+// Very short lines (one to three syllables) for fibs, etherees and cinquains.
+export const MICRO_TEMPLATES = [
+  ...pool(1, ['{R}', 'O {R}', '{A}', '{Ving}', 'the {R}', '{A} {R}', 'my {R}', '{Ns}', 'why?', 'and yet', 'still', 'oh {R}']),
+  ...pool(3, ['ow', 'hmm', 'yes!', 'no.', 'help']),
+];
+
+// Lines about people, for senryu.
+export const PEOPLE = ['my boss', 'my neighbor', 'my ex', 'my mother-in-law', 'the guy at the gym', 'my dentist', 'the mailman', 'my roommate', 'my landlord', 'grandma', 'the barista', 'my coworker', 'my cousin', 'the substitute teacher', 'my uncle', 'the cashier'];
+
+export const PEOPLE_TEMPLATES = pool(1, [
+  '{P} {Vs} the {R}',
+  '{P} and the {A} {R}',
+  'why does {P} {V}',
+  '{P}, {A} again',
+  '{P} never {Vs}',
+  'I {Ved} {P}',
+  '{P} steals my {R}',
+  '{P} is a {R}',
+  'even {P} {Vs}',
+  '{P} brought a {R}',
+]);
+
 // Form-specific pools. Lines here are used in fixed positions of a form.
 export const FORM_TEMPLATES = {
+  d1: pool(1, ['{R}']),
+  d2: pool(1, ['{A}, {A2}']),
+  d3: pool(1, ['{Ving}, {Ving2}, {Ving3}']),
+  d4: pool(1, ['{N}, {N2}, {N3}, {N4}']),
+  ddOpen: pool(1, ['Higgledy-piggledy', 'Jiggery-pokery', 'Pocketa-pocketa', 'Rumpledy-tumpledy', 'Hickory-dickory']),
+  ddLong: pool(1, ['{Long}']),
+  epitaphOpen: pool(1, ['Here lies {S}, who {Ved} the {R}', 'Beneath this stone, {a} {A} {R}', 'Here rests the {N}, a {A} {R}']),
+  epitaphClose: pool(1, ['And now {S} is pushing up the {R}', 'Do not disturb the {A} {R}', 'Please do not feed the {R}', 'Rest in pieces, {R}']),
+  elegyOpen: pool(1, ['Farewell, {S}, farewell, my {A} {R}', 'We gather here to mourn the {A} {R}', 'O {S}, gone too soon, like a {R}']),
+  elegyClose: pool(1, ['Rest well, {S}, beneath the {R}', 'And so we weep for you, O {R}', 'Goodbye, {S}. Goodbye, {R}']),
+  nursery: pool(1, [
+    'Hey diddle diddle, the {N} and the {R}',
+    'The {N} jumped over the {R}',
+    'Little {A} {N}, where is your {R}',
+    'Ring around the {A} {R}',
+    'Rock-a-bye {N} in the {R}',
+    'Twinkle, twinkle, little {R}',
+    "All the king's {Ns} and the {R}",
+    'One, two, buckle my {R}',
+    '{N} and {N2} went up the {R}',
+    'Pat-a-cake, pat-a-cake, {A} {R}',
+  ]),
+  rapOpen: pool(1, ["Yo, yo, yo, it's the {A} {R}", "Listen up, it's {S} and the {R}", 'Mic check, one two, here comes the {R}']),
+  rap: pool(1, [
+    'Yo, I {Ved} the {N} like a {R}',
+    'Check it, my {N} is {A}, call me {R}',
+    'I got {Ns} in my pocket and a {R}',
+    'They call me the {A} {N} of the {R}',
+    'Drop the beat, I {V} like a {R}',
+    'No cap, my {N} is {a} {R}',
+    'Haters gonna {V}, I just {V2} the {R}',
+    'Straight outta the {N}, I bring the {R}',
+  ]),
+  epicOpen: pool(1, ['Sing, O Muse, of {S} and the {R}', 'Of {Ns} and {S} I sing, and of the {R}', 'Attend, O Muse, the tale of the {R}']),
+  epicClose: pool(1, ['And that, in short, is the whole {R}', 'Thus ends the epic of the {R}', 'The end. Please clap for the {R}']),
+  envoi: pool(1, ['Prince, {S} remains a {A} {R}', 'Dear reader, the {N} is a {R}', 'In short, my friend: the {R}']),
+  ghazalSignoff: pool(1, ['So {Poet} admits, at last, the {R}', '{Poet} has nothing left to say but {R}', 'Even {Poet}, the {A} poet, fears the {R}']),
   limerickOpen: pool(1, [
     'There once was {a} {N} with {a} {R}',
     'There once was {a} {A} {R}',

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Bad Poetry Generator</title>
-    <meta name="description" content="Write deliberately, lovingly terrible poems: haiku, limericks, sonnets, villanelles and more, with a badness dial from mildly mediocre to structurally unsound." />
+    <meta name="description" content="Write deliberately, lovingly terrible poems in 39 forms and 45 themes, from haiku to sestinas, with a badness dial, silly voices and a 166,000-word dictionary." />
     <meta name="theme-color" content="#4f5a23" />
     <meta property="og:title" content="Bad Poetry Generator" />
     <meta property="og:description" content="Deliberately, lovingly terrible poems, assembled one fridge magnet at a time." />
@@ -23,11 +23,11 @@
         <p class="tagline">Deliberately terrible poems, assembled one magnet at a time.</p>
 
         <form id="controls" class="controls" novalidate>
-          <fieldset class="field field--forms">
-            <legend>Form</legend>
-            <div class="chips" id="form-options"></div>
+          <div class="field field--form">
+            <label for="form">Form</label>
+            <select id="form" name="form"></select>
             <p class="field-hint" id="form-blurb" aria-live="polite"></p>
-          </fieldset>
+          </div>
 
           <div class="field field--theme">
             <label for="theme">Theme</label>
@@ -46,24 +46,74 @@
             <p class="field-hint" id="badness-hint"></p>
           </div>
 
-          <button class="btn btn--primary" type="submit" id="generate">Write a bad poem</button>
+          <div class="field field--scheme" id="custom-fields" hidden>
+            <label for="scheme">Rhyme scheme</label>
+            <input id="scheme" name="scheme" type="text" list="scheme-presets" value="ABAB CDCD" autocomplete="off" spellcheck="false" aria-describedby="scheme-hint" />
+            <datalist id="scheme-presets"></datalist>
+            <p class="field-hint" id="scheme-hint">Same letters rhyme. Spaces start a new stanza. X means no rhyme.</p>
+          </div>
+
+          <div class="field field--syllables" id="syllable-field" hidden>
+            <label for="syllables">Syllables per line</label>
+            <input id="syllables" name="syllables" type="number" min="2" max="14" value="8" />
+          </div>
+
+          <button class="btn btn--primary" type="submit" id="generate" disabled>Write a bad poem</button>
         </form>
       </header>
 
-      <main class="fridge">
+      <main class="fridge" id="fridge">
         <div class="handle" aria-hidden="true"></div>
 
-        <section id="poem" class="poem" aria-live="polite" aria-busy="false" aria-label="Your poem" tabindex="-1"></section>
+        <div class="stage">
+          <div class="front" id="front"></div>
+          <section id="poem" class="poem skin-fridge" aria-live="polite" aria-busy="true" aria-label="Your poem" tabindex="-1">
+            <p class="loading">Gathering 166,000 words…</p>
+          </section>
+          <div class="back" id="back"></div>
+          <p class="tap-hint" id="tap-hint">Tap any word to look it up. On a computer, drag the magnets around.</p>
+        </div>
 
         <aside class="sticky" id="review" aria-label="What the critics said"></aside>
 
         <div class="actions" role="group" aria-label="Poem actions">
+          <button class="btn" type="button" id="worse">Make it worse</button>
+          <button class="btn" type="button" id="better">Make it better</button>
           <button class="btn" type="button" id="copy">Copy</button>
           <button class="btn" type="button" id="share">Copy share link</button>
           <button class="btn" type="button" id="save">Save</button>
           <button class="btn" type="button" id="speak" hidden>Read aloud</button>
+          <button class="btn" type="button" id="image">Save as image</button>
+          <button class="btn" type="button" id="print">Print</button>
         </div>
         <p class="status" id="status" role="status" aria-live="polite"></p>
+
+        <section class="pimp" aria-labelledby="pimp-heading">
+          <h2 id="pimp-heading">Pimp my poem</h2>
+          <div class="pimp-grid">
+            <fieldset class="pimp-group">
+              <legend>Voice</legend>
+              <div class="chips" id="voices"></div>
+            </fieldset>
+            <fieldset class="pimp-group">
+              <legend>Extras</legend>
+              <div class="chips" id="extras"></div>
+            </fieldset>
+            <fieldset class="pimp-group">
+              <legend>Display</legend>
+              <div class="chips" id="skins"></div>
+            </fieldset>
+            <fieldset class="pimp-group" id="reading-group">
+              <legend>Reading voice</legend>
+              <div class="chips" id="reading"></div>
+            </fieldset>
+          </div>
+        </section>
+
+        <details class="report" id="report-wrap">
+          <summary>Report card</summary>
+          <div id="report"></div>
+        </details>
 
         <section class="saved" aria-labelledby="saved-heading">
           <h2 id="saved-heading">Saved poems</h2>
@@ -73,9 +123,26 @@
       </main>
     </div>
 
+    <dialog class="word-card" id="word-card" aria-labelledby="word-title">
+      <form method="dialog" class="word-card__close-row">
+        <button class="word-card__close" aria-label="Close">×</button>
+      </form>
+      <div id="word-body"></div>
+      <form class="word-search" id="word-search">
+        <label for="word-query">Look up another word</label>
+        <div class="word-search__row">
+          <input id="word-query" type="search" autocomplete="off" />
+          <button class="btn btn--small" type="submit">Look up</button>
+        </div>
+      </form>
+    </dialog>
+
     <footer class="credits">
       <p>
-        Every poem is generated in your browser. Nothing is sent anywhere.
+        Every poem is written in your browser from a 166,000-word dictionary built from
+        <a href="https://en-word.net/">Open English WordNet</a> (CC BY 4.0, from Princeton WordNet),
+        the <a href="https://github.com/cmusphinx/cmudict">CMU Pronouncing Dictionary</a> and
+        <a href="https://github.com/rspeer/wordfreq">wordfreq</a> (CC BY-SA 4.0).
         Originally a 2024 class project by Krysta Hunt, rebuilt in 2026.
         <a href="https://github.com/Kdhunt/bad-poetry-generator">Source on GitHub</a>
       </p>

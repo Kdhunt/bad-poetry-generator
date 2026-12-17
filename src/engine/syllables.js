@@ -101,9 +101,19 @@ const OVERRIDES = {
   shamrock: 2, padlock: 2, peacock: 2, offspring: 2,
 };
 
+// Syllable counts from the CMU Pronouncing Dictionary, supplied by the lexicon.
+let dictionary = null;
+
+export function useSyllableDictionary(map) {
+  dictionary = map;
+}
+
 function countWord(raw) {
-  let w = raw.toLowerCase().replace(/[^a-z']/g, '').replace(/'/g, '');
+  const plain = raw.toLowerCase().replace(/[^a-z']/g, '');
+  if (dictionary && plain && dictionary[plain] !== undefined) return dictionary[plain];
+  let w = plain.replace(/'/g, '');
   if (!w) return 0;
+  if (dictionary && dictionary[w] !== undefined) return dictionary[w];
   if (OVERRIDES[w] !== undefined) return OVERRIDES[w];
   if (w.length <= 3) return 1;
 
