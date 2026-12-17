@@ -8,7 +8,7 @@ import '@fontsource/unifrakturmaguntia/400.css';
 import '@fontsource/monoton/400.css';
 import './styles.css';
 
-import { generatePoem, normalizeOptions, poemToText, prepareLexicon, rerollsToString, parseRerolls } from './engine/generate.js';
+import { generatePoem, normalizeOptions, poemToText, prepareLexicon, rerollsToString, parseRerolls, MAX_LEVEL } from './engine/generate.js';
 import { FORMS, FORM_IDS, FORM_GROUPS, SCHEME_PRESETS } from './engine/forms.js';
 import { BADNESS_LEVELS } from './engine/flourish.js';
 import { VOICES, VOICE_IDS, EXTRAS, EXTRA_IDS } from './engine/pimp.js';
@@ -147,13 +147,15 @@ function writeControls(o) {
   els.formSelect.value = o.form;
   els.theme.value = lex.themes[o.theme] ? o.theme : 'random';
   els.about.value = o.about;
-  els.badness.value = o.badness;
+  const level = o.badness + (o.worse ?? 0);
+  els.badness.value = Math.min(5, Math.max(1, level));
   els.scheme.value = o.scheme;
   els.syllables.value = o.syllables;
   for (const input of els.voices.querySelectorAll('input')) input.checked = input.value === o.voice;
   for (const input of els.extras.querySelectorAll('input')) input.checked = o.extras.includes(input.value);
   for (const input of els.skins.querySelectorAll('input')) input.checked = input.value === skin;
   updateHints();
+  showLevel(level);
 }
 
 function updateHints() {
@@ -162,7 +164,12 @@ function updateHints() {
   const custom = formId === 'custom';
   els.customFields.hidden = !custom;
   els.syllableField.hidden = !custom;
-  const level = BADNESS_LEVELS[Number(els.badness.value) - 1];
+  showLevel(Number(els.badness.value));
+}
+
+/** Show a badness level by name. Levels past 5 are only reachable with "Make it worse". */
+function showLevel(n) {
+  const level = BADNESS_LEVELS[Math.min(MAX_LEVEL, Math.max(1, n)) - 1];
   els.badnessName.textContent = level.name;
   els.badnessHint.textContent = level.hint;
   els.badness.setAttribute('aria-valuetext', `${level.level}: ${level.name}`);
@@ -249,8 +256,8 @@ function renderPoem(poem, { animate = true, flashLine = null } = {}) {
   renderReview(poem);
   renderReport(poem.report);
   els.save.textContent = isSaved(poem) ? 'Saved' : 'Save';
-  $('worse').disabled = poem.options.badness >= 5;
-  $('better').disabled = poem.options.badness <= 1;
+  $('worse').disabled = poem.level >= MAX_LEVEL;
+  $('better').disabled = poem.level <= 1;
   stopSpeaking();
 }
 
@@ -334,6 +341,7 @@ function optionsToHash(o) {
   }
   const r = rerollsToString(o.rerolls);
   if (r) p.set('r', r);
+  if (o.worse) p.set('w', String(o.worse));
   return `#${p}`;
 }
 
@@ -344,7 +352,7 @@ function hashToOptions(hash) {
   return normalizeOptions({
     form: p.get('f'), theme: p.get('t'), badness: p.get('b'), seed: p.get('s'), about: p.get('a') ?? '',
     voice: p.get('v') ?? 'none', extras: p.get('x') ?? '', scheme: p.get('c') ?? undefined,
-    syllables: p.get('y') ?? undefined, rerolls: parseRerolls(p.get('r')),
+    syllables: p.get('y') ?? undefined, rerolls: parseRerolls(p.get('r')), worse: p.get('w') ?? 0,
   });
 }
 
@@ -364,18 +372,18 @@ function rewrite(view = { animate: false }) {
 
 els.form.addEventListener('submit', (event) => {
   event.preventDefault();
-  write({ ...readControls(), seed: newSeed(), rerolls: {} });
+  write({ ...readControls(), seed: newSeed(), rerolls: {}, worse: 0 });
   els.generate.textContent = 'Write another';
   announce('New poem written.');
 });
 
+// Worse and better change the poem on screen, one step at a time, instead of writing a new one.
 function nudgeBadness(delta) {
   if (!current) return;
-  const badness = Math.min(5, Math.max(1, current.options.badness + delta));
-  els.badness.value = badness;
-  updateHints();
-  write({ ...current.options, badness, rerolls: {} });
-  announce(`Badness is now “${BADNESS_LEVELS[badness - 1].name}”.`);
+  const poem = write({ ...current.options, worse: current.options.worse + delta }, { animate: false });
+  els.badness.value = Math.min(5, Math.max(1, poem.level));
+  showLevel(poem.level);
+  announce(`Badness is now “${BADNESS_LEVELS[poem.level - 1].name}”.`);
 }
 $('worse').addEventListener('click', () => nudgeBadness(1));
 $('better').addEventListener('click', () => nudgeBadness(-1));
@@ -742,7 +750,7 @@ function renderSaved() {
       const open = el('a', 'saved-open', item.title);
       open.href = item.key;
       const options = normalizeOptions(item.options);
-      const meta = el('span', 'saved-meta', `${FORMS[options.form]?.name ?? 'Poem'}, ${BADNESS_LEVELS[options.badness - 1].name.toLowerCase()}`);
+      const meta = el('span', 'saved-meta', `${FORMS[options.form]?.name ?? 'Poem'}, ${BADNESS_LEVELS[Math.min(MAX_LEVEL, Math.max(1, options.badness + (options.worse ?? 0))) - 1].name.toLowerCase()}`);
       const remove = el('button', 'saved-remove', 'Remove');
       remove.type = 'button';
       remove.setAttribute('aria-label', `Remove “${item.title}”`);

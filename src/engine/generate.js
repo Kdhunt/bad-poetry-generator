@@ -6,6 +6,9 @@ import { LINE_TEMPLATES, SUBJECT_TEMPLATES, SHORT_TEMPLATES, MICRO_TEMPLATES, PE
 import { FORMS, FORM_IDS, layoutFor } from './forms.js';
 import { TITLE_TEMPLATES, TITLE_SUFFIXES, byline, review, toRoman, titleCase } from './flourish.js';
 import { pimpPoem, VOICE_IDS, EXTRA_IDS } from './pimp.js';
+import { isProfane } from './profanity.js';
+import { coinWord } from './nonsense.js';
+import { worsenStanzas, polishStanzas } from './worsen.js';
 
 // Badness tuning, indexed by level 1-5.
 const RHYME_CRIME = [0, 0, 0.04, 0.08, 0.2, 0.33]; // chance a later rhyme gets "creative"
@@ -13,8 +16,15 @@ const WORD_MIN_ZIPF = [0, 4.0, 3.7, 3.4, 3.1, 3.0]; // how common theme words mu
 const RHYME_MIN_ZIPF = [0, 3.6, 3.3, 3.0, 2.7, 2.3]; // how common rhyme words must be
 const SEED_WEIGHT = [0, 5, 4, 2.5, 1.5, 1]; // hand-picked words vs. dictionary words
 const THESAURUS = [0, 0, 0, 0.08, 0.15, 0.25]; // chance of swapping in a showy synonym
+const NONSENSE = [0, 0, 0, 0, 0.05, 0.1]; // chance a word slot gets an invented word
 const CANDIDATES = 40;
 const SHOWY = '\u2060'; // invisible marker for thesaurus swaps, removed before output
+const COINED = '\u2061'; // invisible marker for invented words, removed before output
+const MARKS = /[\u2060\u2061]/g;
+const clean = (text) => text.replace(MARKS, '');
+
+/** Badness runs 1-5 on the slider; "Make it worse" can push a poem on to 10. */
+export const MAX_LEVEL = 10;
 
 // Invented rhymes must never accidentally spell something unkind.
 const BLOCKED = /coon|chink|nig|fag|whore|slut|cunt|dick|cock|porn|rape|spic|kike|twat|tit|shit|fuck|piss|ass|gook|dyke|tranny|retard|jap|wop|homo|cum|anal|sex|nazi|xxx/;
@@ -28,10 +38,27 @@ const NAME_FALLBACK = ['Sir Reginald Bottomley', 'Aunt Mildred', 'Captain Wobble
 /** Turn the lexicon's engine index into lookup structures. Call once after loading. */
 export function prepareLexicon(index) {
   useSyllableDictionary(index.syllables);
-  const groups = Object.entries(index.rhymes).map(([key, items]) => ({
-    key,
-    items: items.map(([w, f]) => [w, f, countSyllables(w)]),
-  }));
+  // The lexicon's own list misses some swear words, so every word also goes through the filter.
+  const offensive = new Set(index.offensive);
+  const allowed = (w) => !offensive.has(String(w).toLowerCase()) && !isProfane(w);
+  const groups = Object.entries(index.rhymes)
+    .map(([key, items]) => ({
+      key,
+      items: items.filter(([w]) => allowed(w)).map(([w, f]) => [w, f, countSyllables(w)]),
+    }))
+    .filter((g) => g.items.length);
+  const themes = Object.fromEntries(
+    Object.entries(index.themes).map(([id, t]) => [
+      id,
+      { ...t, nouns: t.nouns.filter((r) => allowed(r[0])), adjs: t.adjs.filter((r) => allowed(r[0])), verbs: t.verbs.filter((r) => allowed(r[0])) },
+    ]),
+  );
+  const fancy = Object.fromEntries(
+    Object.entries(index.fancy)
+      .map(([w, alts]) => [w, alts.filter(allowed)])
+      .filter(([w, alts]) => alts.length && allowed(w)),
+  );
+  const letters = Object.fromEntries(Object.entries(index.letters ?? {}).map(([k, words]) => [k, words.filter(allowed)]));
   const rhymeOf = new Map();
   const zipf = new Map();
   for (const g of groups) {
@@ -40,22 +67,25 @@ export function prepareLexicon(index) {
       zipf.set(w, f);
     }
   }
-  for (const theme of Object.values(index.themes)) {
+  for (const theme of Object.values(themes)) {
     for (const pool of ['nouns', 'adjs', 'verbs']) for (const row of theme[pool]) zipf.set(row[0].toLowerCase(), row[1]);
   }
   const longWords = Object.entries(index.syllables)
-    .filter(([w, n]) => n === 6 && /^[a-z]{10,}$/.test(w))
+    .filter(([w, n]) => n === 6 && /^[a-z]{10,}$/.test(w) && allowed(w))
     .map(([w]) => w);
+  const known = new Set([...Object.keys(index.syllables), ...zipf.keys()]);
   return {
-    themes: index.themes,
-    themeIds: Object.keys(index.themes),
+    themes,
+    themeIds: Object.keys(themes),
     groups,
     groupByKey: new Map(groups.map((g) => [g.key, g])),
     rhymeOf,
     zipf,
-    fancy: index.fancy,
-    letters: index.letters ?? {},
-    offensive: new Set(index.offensive),
+    fancy,
+    letters,
+    offensive,
+    /** Is this a real dictionary word? Invented words must not be. */
+    isReal: (w) => known.has(w),
     longWords: longWords.length ? longWords : ['hypothetically', 'irresponsibility', 'incomprehensibly'],
   };
 }
@@ -99,7 +129,10 @@ export function normalizeOptions(opts = {}) {
   const s = Number.parseInt(opts.syllables, 10);
   const syllables = Number.isFinite(s) ? Math.min(14, Math.max(2, s)) : 8;
   const rerolls = parseRerolls(opts.rerolls);
-  return { form, theme, badness, about, seed, voice, extras, scheme, syllables, rerolls };
+  // Presses of "Make it worse" (positive) or "Make it better" (negative) on this poem.
+  const w = Number.parseInt(opts.worse, 10);
+  const worse = Number.isFinite(w) ? Math.min(MAX_LEVEL - badness, Math.max(1 - badness, w)) : 0;
+  return { form, theme, badness, about, seed, voice, extras, scheme, syllables, rerolls, worse };
 }
 
 export function generatePoem(rawOptions, lex) {
@@ -124,6 +157,11 @@ export function generatePoem(rawOptions, lex) {
     badness,
     poet: pen.split(' ')[0],
     thesaurus: extras.includes('thesaurus') ? 0.6 : THESAURUS[badness],
+    // A swap only shows if the line that holds it wins, so give swaps a head start.
+    swapBonus: extras.includes('thesaurus') ? 1.5 : badness >= 4 ? 0.4 : 0,
+    nonsense: NONSENSE[badness],
+    coinBonus: badness >= 5 ? 1.2 : badness >= 4 ? 0.6 : 0,
+    coined: [],
     alliteration: null,
     usedNouns: new Set(),
     usedTemplates: new Set(),
@@ -172,8 +210,33 @@ export function generatePoem(rawOptions, lex) {
   ctx.rng = rng;
 
   shout(ctx, bodies, rhymeWords);
-  const stanzas = punctuate(ctx, bodies, layout.stanzas);
+  let stanzas = punctuate(ctx, bodies, layout.stanzas);
   if (ctx.swaps > 0 && !extras.includes('thesaurus')) ctx.notes.push('The poet has recently discovered the thesaurus.');
+  if (ctx.coined.length) {
+    ctx.notes.unshift(`“${ctx.coined[0]}” is not in any dictionary. The poet considers this the dictionary’s problem.`);
+  }
+
+  // "Make it worse" and "Make it better" change these lines rather than writing new ones.
+  const level = badness + options.worse;
+  const worseNotes = [];
+  let titleTail = '';
+  if (options.worse > 0) {
+    const swapCount = { n: 0 };
+    const grand = Math.min(1, 0.4 + 0.07 * level);
+    const coin = (r, pos) => coinWord(r, pos, { isReal: lex.isReal, grand });
+    const result = worsenStanzas(stanzas, options.worse, base, { coin, fancy: lex.fancy, swaps: swapCount });
+    stanzas = result.stanzas;
+    ctx.swaps += swapCount.n;
+    ctx.coined.push(...result.coined);
+    worseNotes.push(...worseFootnotes(level, new Set(ctx.coined).size));
+    if (options.worse >= 3) {
+      const tr = createRng(`${base}|worse-title`);
+      const a = coin(tr, 'adj').word;
+      titleTail = `: A ${titleCase(a)} ${tr.pick(['Lament', 'Rhapsody', 'Ululation', 'Proclamation', 'Effusion'])} in ${tr.pick(['Several', 'Too Many', 'Forty-Two', 'Countless'])} Parts`;
+    }
+  } else if (options.worse < 0) {
+    stanzas = polishStanzas(stanzas, -options.worse);
+  }
 
   const poem = {
     options,
@@ -181,11 +244,12 @@ export function generatePoem(rawOptions, lex) {
     themeLabel: theme.label,
     formName: form.name,
     style: form.style ?? 'default',
-    title: makeTitle(ctx),
+    title: makeTitle(ctx) + titleTail,
     stanzas,
     byline: pen,
     review: review(rng, badness),
-    notes: [...ctx.formNotes, ...(badness >= 3 ? ctx.notes.slice(0, 2) : [])],
+    level,
+    notes: options.worse <= -4 ? ctx.formNotes : [...ctx.formNotes, ...(badness >= 3 || options.worse > 0 ? ctx.notes.slice(0, 2) : []), ...worseNotes],
     // Which lines can be rewritten on their own (repeats follow their source line).
     editable: layout.lines.map((spec, i) => !isEcho(spec, i)),
   };
@@ -193,7 +257,7 @@ export function generatePoem(rawOptions, lex) {
 
   const pimpRng = createRng(`${base}|pimp|${options.voice}|${extras.join(',')}`);
   const ethForms = ctx.vocab.verbs.map((v) => [v.s, v.word.replace(/e$/, '') + 'eth']).filter(([s]) => /^[a-z]+$/.test(s));
-  const fillFn = (t) => fill({ ...ctx, rng: pimpRng, thesaurus: 0 }, t.replace(/\{S\}/g, about || 'my {N}'), '').replaceAll(SHOWY, '');
+  const fillFn = (t) => clean(fill({ ...ctx, rng: pimpRng, thesaurus: 0, nonsense: 0 }, t.replace(/\{S\}/g, about || 'my {N}'), ''));
   return pimpPoem(poem, options, pimpRng, fillFn, { ethForms });
 }
 
@@ -336,7 +400,7 @@ function rhymeCrime(ctx, group, firstWord) {
       const stem = noun.replace(/[aeiouy]+[^aeiouy]*$/, '');
       if (stem.length < 3 || !/[aeiouy]/.test(stem)) continue;
       const word = stem + tail;
-      if (BLOCKED.test(word) || lex.offensive.has(word) || word === noun) continue;
+      if (BLOCKED.test(word) || lex.offensive.has(word) || isProfane(word) || word === noun) continue;
       notes.push(`${/^[aeiou]/.test(word) ? 'An' : 'A'} "${word}" is, according to the poet, a real thing.`);
       return word;
     }
@@ -389,9 +453,10 @@ function composeLine(ctx, spec, rhymeWord) {
       const lead = words.length ? rng.pick(words) : letter;
       text = `${lead}, ${lowerFirst(text, ctx)}`;
     }
-    const syl = countSyllables(text.replaceAll(SHOWY, ''));
+    const syl = countSyllables(clean(text));
     let score = Math.abs(syl - spec.syl);
     if (usedTemplates.has(template.t)) score += 4;
+    score -= ctx.swapBonus * countMarks(text, SHOWY) + ctx.coinBonus * countMarks(text, COINED);
     candidates.push({ template, text, syl, score, endWord });
   }
   candidates.sort((x, y) => x.score - y.score);
@@ -400,9 +465,10 @@ function composeLine(ctx, spec, rhymeWord) {
   const choice = candidates[rng.int(0, Math.min(topK, candidates.length) - 1)];
   usedTemplates.add(choice.template.t);
   ctx.usedNouns.add(choice.endWord);
-  ctx.swaps += (choice.text.match(new RegExp(SHOWY, 'g')) ?? []).length;
+  ctx.swaps += countMarks(choice.text, SHOWY);
+  for (const [, word] of choice.text.matchAll(/([A-Za-z]+)\u2061/g)) if (!ctx.coined.includes(word)) ctx.coined.push(word);
 
-  let text = choice.text.replaceAll(SHOWY, '');
+  let text = clean(choice.text);
   for (const w of text.toLowerCase().match(/[a-z'-]+/g) ?? []) ctx.usedWords.add(w);
   const padOk = badness >= 3 && ctx.form.style !== 'free' && ctx.form.style !== 'center' && !letter;
   if (padOk && choice.syl < spec.syl) text = pad(ctx, text, spec.syl - choice.syl);
@@ -464,8 +530,19 @@ function fill(ctx, template, endWord) {
     local.add(entry.word);
     return entry;
   };
+  // At "Open-mic night" and worse, some words are the poet's own inventions.
+  const invent = (list, pos) => {
+    if (ctx.nonsense > 0 && rng.chance(ctx.nonsense)) {
+      const entry = coinWord(rng, pos, { isReal: lex.isReal, grand: badness >= 5 ? 0.7 : 0.4 });
+      local.add(entry.word);
+      const mark = (w) => `${w}${COINED}`;
+      return { ...entry, word: mark(entry.word), plural: entry.plural && mark(entry.plural), s: entry.s && mark(entry.s), ed: entry.ed && mark(entry.ed), ing: entry.ing && mark(entry.ing) };
+    }
+    return fresh(list);
+  };
   // At higher badness the poet reaches for a thesaurus.
   const showy = (word) => {
+    if (word.endsWith(COINED)) return word;
     const alts = lex.fancy[word.toLowerCase()];
     if (alts && rng.chance(ctx.thesaurus)) return `${rng.pick(alts)}${SHOWY}`;
     return word;
@@ -473,14 +550,14 @@ function fill(ctx, template, endWord) {
 
   const text = template.replace(/\{(\w+)\}/g, (_, slot) => {
     switch (slot) {
-      case 'N': case 'N2': case 'N3': case 'N4': return showy(fresh(vocab.nouns).word);
-      case 'n': return fresh(vocab.nouns).word.toLowerCase();
-      case 'Ns': case 'Ns2': return fresh(vocab.nouns).plural;
-      case 'A': case 'A2': case 'A3': return showy(fresh(vocab.adjs).word);
-      case 'V': case 'V2': return fresh(vocab.verbs).word;
-      case 'Vs': return fresh(vocab.verbs).s;
-      case 'Ved': case 'Ved2': return fresh(vocab.verbs).ed;
-      case 'Ving': case 'Ving2': case 'Ving3': return fresh(vocab.verbs).ing;
+      case 'N': case 'N2': case 'N3': case 'N4': return showy(invent(vocab.nouns, 'noun').word);
+      case 'n': return invent(vocab.nouns, 'noun').word.toLowerCase();
+      case 'Ns': case 'Ns2': return invent(vocab.nouns, 'noun').plural;
+      case 'A': case 'A2': case 'A3': return showy(invent(vocab.adjs, 'adj').word);
+      case 'V': case 'V2': return invent(vocab.verbs, 'verb').word;
+      case 'Vs': return invent(vocab.verbs, 'verb').s;
+      case 'Ved': case 'Ved2': return invent(vocab.verbs, 'verb').ed;
+      case 'Ving': case 'Ving2': case 'Ving3': return invent(vocab.verbs, 'verb').ing;
       case 'S': return about || `${rng.pick(['my', 'the'])} ${fresh(vocab.nouns).word}`;
       case 'P': return rng.pick(PEOPLE);
       case 'Poet': return ctx.poet;
@@ -557,7 +634,7 @@ function makeTitle(ctx) {
   const { rng, formId, badness } = ctx;
   const own = TITLE_TEMPLATES[formId] ?? [];
   const template = rng.chance(own.length ? 0.6 : 0) ? rng.pick(own) : rng.pick(formId === 'freeverse' ? own : TITLE_TEMPLATES.any);
-  let title = fill({ ...ctx, rng }, template, '').replaceAll(SHOWY, '');
+  let title = clean(fill({ ...ctx, rng }, template, ''));
   if (formId === 'freeverse') title = title.toLowerCase();
   else title = titleCase(title);
   if (badness >= 3 && formId !== 'freeverse' && rng.chance(0.15 * (badness - 2))) title += rng.pick(TITLE_SUFFIXES);
@@ -621,6 +698,20 @@ function reportCard(ctx, layout, stanzas, rhymeWords) {
     rarest,
     thesaurusSwaps: ctx.swaps,
   };
+}
+
+const countMarks = (text, mark) => text.split(mark).length - 1;
+
+const WORSE_NOTES = [
+  [6, (n) => `The poet invented ${n} new word${n === 1 ? '' : 's'} for this poem alone. The dictionary has not been consulted.`],
+  [7, () => 'Several lines have escaped the meter entirely and are now living wild.'],
+  [8, () => 'Reading this aloud is not recommended within earshot of houseplants.'],
+  [9, () => 'A committee was formed to review this poem. The committee has not been seen since.'],
+  [10, () => 'This poem has been officially classified as a hazard to passing ships.'],
+];
+
+function worseFootnotes(level, coinedCount) {
+  return WORSE_NOTES.filter(([min]) => level >= min).map(([, note]) => note(coinedCount)).slice(-2);
 }
 
 function capitalize(s) {
