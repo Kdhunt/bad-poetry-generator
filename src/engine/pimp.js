@@ -86,7 +86,7 @@ function voiceLine(voice, line, i, rng, ctx) {
       if (words.length < 4 || i % 2 === 1) return line;
       const cut = Math.ceil(words.length / 2);
       const front = words.slice(cut).join(' ');
-      const back = words.slice(0, cut).join(' ');
+      const back = words.slice(0, cut).join(' ').replace(/[,;:—]+$/, '');
       return `${cap(front)}, ${lower(back)}${rng.pick([' it is', ', hmm', ' they do', ', yes'])}.`;
     }
     case 'robot': {

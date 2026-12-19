@@ -6,6 +6,12 @@ export const BADNESS_LEVELS = [
   { level: 3, name: 'Greeting-card grade', hint: 'Padding words, forced rhymes, a "doth" or two.' },
   { level: 4, name: 'Open-mic night', hint: 'Invented words, shouting, footnotes.' },
   { level: 5, name: 'Structurally unsound', hint: 'The poet has lost control of the poem.' },
+  // Past the slider: only "Make it worse" goes this far.
+  { level: 6, name: 'Galactically unsound', hint: 'Words the dictionary has never met.' },
+  { level: 7, name: 'Interplanetary incident', hint: 'The neighbours have complained to the council.' },
+  { level: 8, name: 'Hazard to passing ships', hint: 'Read aloud only in an emergency.' },
+  { level: 9, name: 'Composed by committee', hint: 'Written on a planet where nobody has ears.' },
+  { level: 10, name: 'The end of all poetry', hint: 'Nothing more can be done. Try “Make it better”.' },
 ];
 
 export const TITLE_TEMPLATES = {
